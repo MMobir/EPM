@@ -1,0 +1,45 @@
+name: PR 140 fork verification
+'on':
+  push:
+    branches:
+    - ci/verify-pr-140
+permissions:
+  contents: read
+jobs:
+  checker:
+    name: Test regression checker
+    runs-on: ubuntu-latest
+    container: gams/gams:53.5.1
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@v3
+      with:
+        ref: 025b1499cfa9f7a0a3803eac6cf87ed7a2890125
+        persist-credentials: false
+    - name: Test regression checker with GDX fixtures
+      run: /gams/GMSPython/python tools/test_model_regression.py
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@v4
+      with:
+        ref: 025b1499cfa9f7a0a3803eac6cf87ed7a2890125
+        persist-credentials: false
+    - name: Look for the catalog
+      id: probe
+      run: "if [ -d pre-analysis/catalog/sources ]; then\n  echo \"present=true\"\
+        \ >> \"$GITHUB_OUTPUT\"\nelse\n  echo \"present=false\" >> \"$GITHUB_OUTPUT\"\
+        \n  echo \"::notice::pre-analysis/catalog/ not present on this branch \u2014\
+        \ nothing to validate.\"\nfi\n"
+    - name: Set up Python
+      if: steps.probe.outputs.present == 'true'
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install dependencies
+      if: steps.probe.outputs.present == 'true'
+      run: pip install jsonschema pyyaml
+    - name: Validate catalog and provenance links
+      if: steps.probe.outputs.present == 'true'
+      run: python pre-analysis/catalog/validate.py
